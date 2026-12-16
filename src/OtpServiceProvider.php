@@ -30,6 +30,8 @@ final class OtpServiceProvider extends ServiceProvider
                 CodeType::from((string) $config->get('otp.type', CodeType::Numeric->value)),
                 (int) $config->get('otp.expiry_minutes', 10),
                 (bool) $config->get('otp.normalize_identifiers', true),
+                (int) $config->get('otp.max_attempts', 5),
+                (int) $config->get('otp.lockout_minutes', 15),
             );
         });
     }

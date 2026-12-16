@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AsimCreative\Otp;
 
+use AsimCreative\Otp\Exceptions\OtpLockedException;
 use AsimCreative\Otp\Models\OtpCode;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
@@ -20,15 +21,23 @@ final class OtpService
         private readonly CodeType $type = CodeType::Numeric,
         private readonly int $expiryMinutes = 10,
         private readonly bool $normalizeIdentifiers = true,
+        private readonly int $maxAttempts = 5,
+        private readonly int $lockoutMinutes = 15,
     ) {
         if ($expiryMinutes < 1) {
             throw new InvalidArgumentException('OTP expiry must be at least one minute.');
+        }
+
+        if ($maxAttempts < 1) {
+            throw new InvalidArgumentException('OTP max attempts must be at least 1.');
         }
     }
 
     /**
      * Create a new code for the identifier and purpose. Any earlier code for
      * the same identifier and purpose stops working.
+     *
+     * @throws OtpLockedException while the identifier is locked out for this purpose.
      */
     public function generate(
         string $identifier,
@@ -39,6 +48,12 @@ final class OtpService
     ): GeneratedOtp {
         $identifier = $this->normalizeIdentifier($identifier);
         $purpose = $this->normalizePurpose($purpose);
+
+        $lockedFor = $this->lockedForSeconds($identifier, $purpose);
+
+        if ($lockedFor !== null) {
+            throw new OtpLockedException($identifier, $purpose, $lockedFor);
+        }
 
         $code = $this->generator->generate($length ?? $this->length, $type ?? $this->type);
         $expiresAt = CarbonImmutable::now()->addMinutes($expiryMinutes ?? $this->expiryMinutes);
@@ -74,6 +89,12 @@ final class OtpService
         $code = CodeGenerator::normalize($code);
 
         return OtpCode::query()->getConnection()->transaction(function () use ($identifier, $purpose, $code): VerificationResult {
+            $lockedFor = $this->lockedForSeconds($identifier, $purpose);
+
+            if ($lockedFor !== null) {
+                return new VerificationResult(VerificationStatus::Locked, $identifier, $purpose, 0, $lockedFor);
+            }
+
             $record = OtpCode::query()
                 ->for($identifier, $purpose)
                 ->whereNull('consumed_at')
@@ -90,7 +111,7 @@ final class OtpService
             }
 
             if (! $this->hasher->check($record->code_hash, $identifier, $purpose, $code)) {
-                return new VerificationResult(VerificationStatus::Invalid, $identifier, $purpose);
+                return $this->recordFailedAttempt($record);
             }
 
             // Conditional update: only one concurrent request can consume the code.
@@ -114,6 +135,60 @@ final class OtpService
             ->for($this->normalizeIdentifier($identifier), $this->normalizePurpose($purpose))
             ->whereNull('consumed_at')
             ->delete();
+    }
+
+    /**
+     * Whether too many wrong codes locked the identifier out for this purpose.
+     */
+    public function isLocked(string $identifier, string $purpose = self::DEFAULT_PURPOSE): bool
+    {
+        return $this->lockedForSeconds($this->normalizeIdentifier($identifier), $this->normalizePurpose($purpose)) !== null;
+    }
+
+    private function recordFailedAttempt(OtpCode $record): VerificationResult
+    {
+        $attempts = $record->attempts + 1;
+        $now = Carbon::now();
+
+        if ($attempts >= $this->maxAttempts) {
+            // Burn the code and lock the identifier for this purpose.
+            $record->forceFill([
+                'attempts' => $attempts,
+                'consumed_at' => $now,
+                'locked_until' => $now->copy()->addMinutes($this->lockoutMinutes),
+            ])->save();
+
+            return new VerificationResult(
+                VerificationStatus::Locked,
+                $record->identifier,
+                $record->purpose,
+                0,
+                $this->lockoutMinutes * 60,
+            );
+        }
+
+        $record->forceFill(['attempts' => $attempts])->save();
+
+        return new VerificationResult(
+            VerificationStatus::Invalid,
+            $record->identifier,
+            $record->purpose,
+            $this->maxAttempts - $attempts,
+        );
+    }
+
+    private function lockedForSeconds(string $identifier, string $purpose): ?int
+    {
+        $lockedUntil = OtpCode::query()
+            ->for($identifier, $purpose)
+            ->where('locked_until', '>', Carbon::now())
+            ->max('locked_until');
+
+        if ($lockedUntil === null) {
+            return null;
+        }
+
+        return max(1, (int) ceil(Carbon::now()->diffInSeconds(Carbon::parse($lockedUntil), false)));
     }
 
     private function normalizeIdentifier(string $identifier): string
