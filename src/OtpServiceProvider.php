@@ -44,6 +44,8 @@ final class OtpServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        $this->loadTranslationsFrom(__DIR__.'/../lang', 'otp');
+
         if (! $this->app->runningInConsole()) {
             return;
         }
@@ -51,6 +53,10 @@ final class OtpServiceProvider extends ServiceProvider
         $this->publishes([
             __DIR__.'/../config/otp.php' => $this->app->configPath('otp.php'),
         ], 'otp-config');
+
+        $this->publishes([
+            __DIR__.'/../lang' => $this->app->langPath('vendor/otp'),
+        ], 'otp-translations');
 
         $this->publishesMigrations([
             __DIR__.'/../database/migrations' => $this->app->databasePath('migrations'),
