@@ -4,11 +4,15 @@ declare(strict_types=1);
 
 namespace AsimCreative\Otp;
 
+use AsimCreative\Otp\Events\OtpFailed;
+use AsimCreative\Otp\Events\OtpGenerated;
+use AsimCreative\Otp\Events\OtpVerified;
 use AsimCreative\Otp\Exceptions\OtpLockedException;
 use AsimCreative\Otp\Exceptions\OtpThrottledException;
 use AsimCreative\Otp\Models\OtpCode;
 use Carbon\CarbonImmutable;
 use Illuminate\Cache\RateLimiter;
+use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Support\Carbon;
 use InvalidArgumentException;
 
@@ -28,6 +32,7 @@ final class OtpService
         private readonly ?RateLimiter $limiter = null,
         private readonly int $maxCodesPerWindow = 3,
         private readonly int $windowMinutes = 10,
+        private readonly ?Dispatcher $events = null,
     ) {
         if ($expiryMinutes < 1) {
             throw new InvalidArgumentException('OTP expiry must be at least one minute.');
@@ -78,6 +83,8 @@ final class OtpService
             ]);
         });
 
+        $this->events?->dispatch(new OtpGenerated($identifier, $purpose, $expiresAt));
+
         return new GeneratedOtp($code, $identifier, $purpose, $expiresAt);
     }
 
@@ -96,7 +103,7 @@ final class OtpService
         $purpose = $this->normalizePurpose($purpose);
         $code = CodeGenerator::normalize($code);
 
-        return OtpCode::query()->getConnection()->transaction(function () use ($identifier, $purpose, $code): VerificationResult {
+        $result = OtpCode::query()->getConnection()->transaction(function () use ($identifier, $purpose, $code): VerificationResult {
             $lockedFor = $this->lockedForSeconds($identifier, $purpose);
 
             if ($lockedFor !== null) {
@@ -132,6 +139,13 @@ final class OtpService
                 ? new VerificationResult(VerificationStatus::Verified, $identifier, $purpose)
                 : new VerificationResult(VerificationStatus::NotFound, $identifier, $purpose);
         });
+
+        // Dispatched after commit so listeners never see a rolled back state.
+        $this->events?->dispatch($result->successful()
+            ? new OtpVerified($identifier, $purpose)
+            : new OtpFailed($identifier, $purpose, $result->status, $result->attemptsRemaining));
+
+        return $result;
     }
 
     /**
