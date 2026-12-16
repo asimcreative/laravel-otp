@@ -1,0 +1,72 @@
+{
+    "name": "asimcreative/laravel-otp",
+    "description": "Secure one-time passcodes for Laravel login and verification flows: hashed storage, expiry, purpose scoping, attempt limits with lockout, rate limiting, events, mail notification and a validation rule.",
+    "type": "library",
+    "license": "MIT",
+    "keywords": [
+        "laravel",
+        "otp",
+        "one-time-password",
+        "passcode",
+        "2fa",
+        "verification",
+        "login",
+        "security"
+    ],
+    "homepage": "https://github.com/asimcreative/laravel-otp",
+    "authors": [
+        {
+            "name": "Muhammad Asim Saleem",
+            "homepage": "https://www.asimsaleem.dev",
+            "role": "Developer"
+        }
+    ],
+    "support": {
+        "issues": "https://github.com/asimcreative/laravel-otp/issues",
+        "source": "https://github.com/asimcreative/laravel-otp"
+    },
+    "require": {
+        "php": "^8.2",
+        "illuminate/cache": "^12.0 || ^13.0",
+        "illuminate/console": "^12.0 || ^13.0",
+        "illuminate/contracts": "^12.0 || ^13.0",
+        "illuminate/database": "^12.0 || ^13.0",
+        "illuminate/events": "^12.0 || ^13.0",
+        "illuminate/notifications": "^12.0 || ^13.0",
+        "illuminate/support": "^12.0 || ^13.0",
+        "illuminate/translation": "^12.0 || ^13.0",
+        "illuminate/validation": "^12.0 || ^13.0"
+    },
+    "require-dev": {
+        "orchestra/testbench": "^10.0 || ^11.0",
+        "phpunit/phpunit": "^11.0 || ^12.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "AsimCreative\\Otp\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "AsimCreative\\Otp\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "test": "phpunit"
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "AsimCreative\\Otp\\OtpServiceProvider"
+            ],
+            "aliases": {
+                "Otp": "AsimCreative\\Otp\\Facades\\Otp"
+            }
+        }
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}
