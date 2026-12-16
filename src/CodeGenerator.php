@@ -36,4 +36,15 @@ final class CodeGenerator
 
         return $code;
     }
+
+    /**
+     * Clean up user input before comparing: strip spaces and dashes and
+     * upper-case it. Generated codes contain only digits and upper-case
+     * letters, so this works for both code types and lets users type
+     * "abcd-23" for "ABCD23".
+     */
+    public static function normalize(#[\SensitiveParameter] string $input): string
+    {
+        return strtoupper(str_replace([' ', '-', "\t"], '', trim($input)));
+    }
 }

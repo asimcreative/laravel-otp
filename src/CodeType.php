@@ -21,15 +21,4 @@ enum CodeType: string
             self::Alphanumeric => '23456789ABCDEFGHJKMNPQRSTUVWXYZ',
         };
     }
-
-    /**
-     * Clean up user input before comparing: strip spaces and dashes and,
-     * for alphanumeric codes, ignore case.
-     */
-    public function normalize(string $input): string
-    {
-        $input = str_replace([' ', '-', "\t"], '', trim($input));
-
-        return $this === self::Alphanumeric ? strtoupper($input) : $input;
-    }
 }

@@ -75,7 +75,7 @@ final class CodeGeneratorTest extends TestCase
 
     public function test_input_normalization(): void
     {
-        $this->assertSame('123456', CodeType::Numeric->normalize(' 123 456 '));
-        $this->assertSame('ABCD23', CodeType::Alphanumeric->normalize('abcd-23'));
+        $this->assertSame('123456', CodeGenerator::normalize(' 123 456 '));
+        $this->assertSame('ABCD23', CodeGenerator::normalize('abcd-23'));
     }
 }
