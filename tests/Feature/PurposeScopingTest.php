@@ -80,11 +80,21 @@ final class PurposeScopingTest extends TestCase
         $this->assertTrue($this->otp()->verify('User@Example.com', $otp->code, 'login'));
     }
 
-    public function test_empty_identifier_or_purpose_is_rejected(): void
+    public function test_empty_identifier_is_rejected(): void
     {
         $this->expectException(InvalidArgumentException::class);
 
         $this->otp()->generate('   ', 'login');
+    }
+
+    public function test_blank_identifier_is_rejected_even_without_normalization(): void
+    {
+        $this->app['config']->set('otp.normalize_identifiers', false);
+        $this->app->forgetInstance(OtpService::class);
+
+        $this->expectException(InvalidArgumentException::class);
+
+        $this->otp()->generate("  \t", 'login');
     }
 
     public function test_overlong_purpose_is_rejected(): void

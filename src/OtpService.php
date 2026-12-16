@@ -267,7 +267,7 @@ final class OtpService
     {
         $identifier = $this->normalizeIdentifiers ? mb_strtolower(trim($identifier)) : $identifier;
 
-        if ($identifier === '') {
+        if (trim($identifier) === '') {
             throw new InvalidArgumentException('An OTP identifier cannot be empty.');
         }
 
