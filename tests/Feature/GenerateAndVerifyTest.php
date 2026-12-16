@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\DB;
 
 final class GenerateAndVerifyTest extends TestCase
 {
-    public function test_generated_code_follows_configured_length_and_type(): void
+    public function test_new_code_follows_configured_length_and_type(): void
     {
         $otp = $this->otp()->generate('user@example.com', 'login');
 

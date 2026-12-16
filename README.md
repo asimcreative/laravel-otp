@@ -22,7 +22,7 @@ $user->notify(new OtpNotification($otp));
 Otp::verify($user->email, $request->code, 'login'); // true once, then false forever
 ```
 
-- Numeric or alphanumeric codes, configurable length and expiry, generated with `random_int()`.
+- Numeric or alphanumeric codes, configurable length and expiry, drawn from `random_int()`.
 - Stored **hashed** (HMAC-SHA256 keyed with your app key), never in plain text.
 - Constant-time comparison with `hash_equals()`.
 - Single use: a verified code is consumed atomically.

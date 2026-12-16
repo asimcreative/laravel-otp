@@ -21,7 +21,7 @@ final class EventsTest extends TestCase
         Event::fake([OtpGenerated::class, OtpVerified::class, OtpFailed::class]);
     }
 
-    public function test_generated_event_carries_no_plain_code(): void
+    public function test_creation_event_carries_no_plain_code(): void
     {
         Carbon::setTestNow('2026-12-16 10:00:00');
 

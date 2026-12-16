@@ -39,7 +39,7 @@ final class CodeGenerator
 
     /**
      * Clean up user input before comparing: strip spaces and dashes and
-     * upper-case it. Generated codes contain only digits and upper-case
+     * upper-case it. Issued codes contain only digits and upper-case
      * letters, so this works for both code types and lets users type
      * "abcd-23" for "ABCD23".
      */

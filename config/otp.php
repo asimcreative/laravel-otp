@@ -47,7 +47,7 @@ return [
     |
     | After "max_attempts" wrong codes the code is burned and the identifier
     | is locked for that purpose for "lockout_minutes": verification fails and
-    | no new code can be generated until the lock expires.
+    | no new code can be issued until the lock expires.
     |
     */
 
