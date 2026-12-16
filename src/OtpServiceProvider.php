@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AsimCreative\Otp;
 
+use Illuminate\Cache\RateLimiter;
 use Illuminate\Contracts\Config\Repository as Config;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\ServiceProvider;
@@ -32,6 +33,9 @@ final class OtpServiceProvider extends ServiceProvider
                 (bool) $config->get('otp.normalize_identifiers', true),
                 (int) $config->get('otp.max_attempts', 5),
                 (int) $config->get('otp.lockout_minutes', 15),
+                new RateLimiter($app->make('cache')->store($config->get('otp.rate_limit.cache_store'))),
+                (int) $config->get('otp.rate_limit.max_codes', 3),
+                (int) $config->get('otp.rate_limit.per_minutes', 10),
             );
         });
     }

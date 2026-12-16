@@ -1,0 +1,94 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AsimCreative\Otp\Tests\Feature;
+
+use AsimCreative\Otp\Exceptions\OtpThrottledException;
+use AsimCreative\Otp\Tests\TestCase;
+use Illuminate\Support\Carbon;
+
+final class RateLimitTest extends TestCase
+{
+    protected function defineEnvironment($app): void
+    {
+        parent::defineEnvironment($app);
+
+        $app['config']->set('otp.rate_limit.max_codes', 2);
+        $app['config']->set('otp.rate_limit.per_minutes', 10);
+    }
+
+    public function test_generation_is_throttled_per_identifier_and_purpose(): void
+    {
+        Carbon::setTestNow('2026-12-16 10:00:00');
+
+        $this->otp()->generate('user@example.com', 'login');
+        $this->otp()->generate('user@example.com', 'login');
+
+        try {
+            $this->otp()->generate('user@example.com', 'login');
+            $this->fail('The third code within the window must be refused.');
+        } catch (OtpThrottledException $e) {
+            $this->assertSame(600, $e->retryAfterSeconds);
+            $this->assertSame('user@example.com', $e->identifier);
+        }
+    }
+
+    public function test_other_identifiers_and_purposes_are_not_affected(): void
+    {
+        $this->otp()->generate('user@example.com', 'login');
+        $this->otp()->generate('user@example.com', 'login');
+
+        $this->otp()->generate('other@example.com', 'login');
+        $this->otp()->generate('user@example.com', 'phone-verify');
+
+        $this->addToAssertionCount(1);
+    }
+
+    public function test_identifier_case_and_spaces_share_one_limit(): void
+    {
+        $this->otp()->generate('user@example.com', 'login');
+        $this->otp()->generate(' USER@example.com', 'login');
+
+        $this->expectException(OtpThrottledException::class);
+
+        $this->otp()->generate('User@Example.com ', 'login');
+    }
+
+    public function test_limit_resets_after_the_window(): void
+    {
+        Carbon::setTestNow('2026-12-16 10:00:00');
+        $this->otp()->generate('user@example.com', 'login');
+        $this->otp()->generate('user@example.com', 'login');
+
+        Carbon::setTestNow('2026-12-16 10:10:01');
+
+        $otp = $this->otp()->generate('user@example.com', 'login');
+        $this->assertTrue($this->otp()->verify('user@example.com', $otp->code, 'login'));
+    }
+
+    public function test_limit_can_be_cleared(): void
+    {
+        $this->otp()->generate('user@example.com', 'login');
+        $this->otp()->generate('user@example.com', 'login');
+
+        $this->otp()->clearRateLimit('user@example.com', 'login');
+
+        $this->otp()->generate('user@example.com', 'login');
+        $this->addToAssertionCount(1);
+    }
+
+    public function test_cache_keys_do_not_contain_the_identifier(): void
+    {
+        $this->otp()->generate('user@example.com', 'login');
+
+        $store = $this->app['cache']->store('array')->getStore();
+        $keys = array_keys((new \ReflectionProperty($store, 'storage'))->getValue($store));
+
+        $this->assertNotEmpty($keys);
+
+        foreach ($keys as $key) {
+            $this->assertStringNotContainsString('user@example.com', $key);
+        }
+    }
+}

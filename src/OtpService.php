@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace AsimCreative\Otp;
 
 use AsimCreative\Otp\Exceptions\OtpLockedException;
+use AsimCreative\Otp\Exceptions\OtpThrottledException;
 use AsimCreative\Otp\Models\OtpCode;
 use Carbon\CarbonImmutable;
+use Illuminate\Cache\RateLimiter;
 use Illuminate\Support\Carbon;
 use InvalidArgumentException;
 
@@ -23,6 +25,9 @@ final class OtpService
         private readonly bool $normalizeIdentifiers = true,
         private readonly int $maxAttempts = 5,
         private readonly int $lockoutMinutes = 15,
+        private readonly ?RateLimiter $limiter = null,
+        private readonly int $maxCodesPerWindow = 3,
+        private readonly int $windowMinutes = 10,
     ) {
         if ($expiryMinutes < 1) {
             throw new InvalidArgumentException('OTP expiry must be at least one minute.');
@@ -38,6 +43,7 @@ final class OtpService
      * the same identifier and purpose stops working.
      *
      * @throws OtpLockedException while the identifier is locked out for this purpose.
+     * @throws OtpThrottledException when too many codes were requested in the rate limit window.
      */
     public function generate(
         string $identifier,
@@ -54,6 +60,8 @@ final class OtpService
         if ($lockedFor !== null) {
             throw new OtpLockedException($identifier, $purpose, $lockedFor);
         }
+
+        $this->throttle($identifier, $purpose);
 
         $code = $this->generator->generate($length ?? $this->length, $type ?? $this->type);
         $expiresAt = CarbonImmutable::now()->addMinutes($expiryMinutes ?? $this->expiryMinutes);
@@ -143,6 +151,35 @@ final class OtpService
     public function isLocked(string $identifier, string $purpose = self::DEFAULT_PURPOSE): bool
     {
         return $this->lockedForSeconds($this->normalizeIdentifier($identifier), $this->normalizePurpose($purpose)) !== null;
+    }
+
+    /**
+     * Forget the generation rate limit, e.g. after a support agent verified the user.
+     */
+    public function clearRateLimit(string $identifier, string $purpose = self::DEFAULT_PURPOSE): void
+    {
+        $this->limiter?->clear($this->rateLimitKey($this->normalizeIdentifier($identifier), $this->normalizePurpose($purpose)));
+    }
+
+    private function throttle(string $identifier, string $purpose): void
+    {
+        if ($this->limiter === null || $this->maxCodesPerWindow < 1) {
+            return;
+        }
+
+        $key = $this->rateLimitKey($identifier, $purpose);
+
+        if ($this->limiter->tooManyAttempts($key, $this->maxCodesPerWindow)) {
+            throw new OtpThrottledException($identifier, $purpose, max(1, $this->limiter->availableIn($key)));
+        }
+
+        $this->limiter->hit($key, $this->windowMinutes * 60);
+    }
+
+    private function rateLimitKey(string $identifier, string $purpose): string
+    {
+        // Hash so raw e-mail addresses and phone numbers do not end up as cache keys.
+        return 'otp:generate:'.hash('sha256', $purpose.'|'.$identifier);
     }
 
     private function recordFailedAttempt(OtpCode $record): VerificationResult
