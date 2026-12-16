@@ -4,6 +4,18 @@ All notable changes to this package are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/).
 
+## 1.0.1 - 2026-12-16
+
+### Security
+
+- `check()` now locks the active code row before it reads the lockout state, so the lockout check and the attempt counter are decided under the same row lock. The lockout read itself is a locking read.
+- Wrong attempts are counted with an atomic `attempts = attempts + 1` and the stored value is read back before deciding on a lockout, so a concurrent wrong attempt is never lost (this also holds on SQLite, which ignores `FOR UPDATE`).
+- Added `SECURITY.md` with a private reporting address.
+
+### Changed
+
+- README: install from GitHub through a Composer VCS repository (the package is not on Packagist yet), removed the Packagist badges, noted the SQLite caveat.
+
 ## 1.0.0 - 2026-12-16
 
 ### Added

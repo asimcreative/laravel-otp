@@ -1,8 +1,6 @@
 # Laravel OTP
 
-[![Latest Version on Packagist](https://img.shields.io/packagist/v/asimcreative/laravel-otp.svg?style=flat-square)](https://packagist.org/packages/asimcreative/laravel-otp)
-[![Total Downloads](https://img.shields.io/packagist/dt/asimcreative/laravel-otp.svg?style=flat-square)](https://packagist.org/packages/asimcreative/laravel-otp)
-[![PHP Version](https://img.shields.io/packagist/php-v/asimcreative/laravel-otp.svg?style=flat-square)](https://packagist.org/packages/asimcreative/laravel-otp)
+[![PHP 8.2+](https://img.shields.io/badge/PHP-8.2%2B-777BB4.svg?style=flat-square&logo=php&logoColor=white)](https://www.php.net)
 [![Laravel](https://img.shields.io/badge/Laravel-12%20%7C%2013-FF2D20.svg?style=flat-square&logo=laravel&logoColor=white)](https://laravel.com)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg?style=flat-square)](LICENSE)
 
@@ -42,9 +40,12 @@ Otp::verify($user->email, $request->code, 'login'); // true once, then false for
 ## Installation
 
 ```bash
-composer require asimcreative/laravel-otp
+composer config repositories.laravel-otp vcs https://github.com/asimcreative/laravel-otp
+composer require asimcreative/laravel-otp:^1.0
 php artisan migrate
 ```
+
+Not on Packagist yet, so Composer installs it straight from GitHub.
 
 The service provider, the `Otp` facade and the migration are registered
 automatically. Publish what you want to customise:
@@ -61,7 +62,8 @@ Codes are stored in an `otp_codes` table. The cache was considered and
 rejected as the primary store because:
 
 - attempt counting and single use need an atomic read-modify-write; the
-  table uses a row lock (`SELECT ... FOR UPDATE`) and a conditional
+  table uses a row lock (`SELECT ... FOR UPDATE`, taken before the lockout
+  is read), an atomic `attempts = attempts + 1` and a conditional
   `UPDATE ... WHERE consumed_at IS NULL`, which most cache drivers cannot do;
 - a `cache:clear` during a deploy would silently invalidate every
   outstanding code and, worse, reset every lockout;
@@ -245,6 +247,9 @@ Schedule::command('otp:prune')->daily();
   someone who only knows the victim's e-mail address; keep `lockout_minutes`
   modest and consider additional per-IP throttling on your routes
   (`throttle` middleware).
+- SQLite ignores `FOR UPDATE`. The attempt counter is still incremented
+  atomically there, but for concurrent production traffic use MySQL,
+  MariaDB or PostgreSQL. The test suite runs on SQLite.
 - Do not queue the notification unless your queue storage is encrypted or
   short-lived: queued jobs store the code in plain text. Never log the code.
 - `GeneratedOtp::__debugInfo()` masks the code in `dump()`/`dd()`, and code
@@ -271,6 +276,10 @@ Laravel 13 by default; to test the lowest supported versions (Laravel 12):
 composer update --prefer-lowest
 composer test
 ```
+
+## Security
+
+To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
 ## Changelog
 

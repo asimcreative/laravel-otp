@@ -104,18 +104,21 @@ final class OtpService
         $code = CodeGenerator::normalize($code);
 
         $result = OtpCode::query()->getConnection()->transaction(function () use ($identifier, $purpose, $code): VerificationResult {
-            $lockedFor = $this->lockedForSeconds($identifier, $purpose);
-
-            if ($lockedFor !== null) {
-                return new VerificationResult(VerificationStatus::Locked, $identifier, $purpose, 0, $lockedFor);
-            }
-
+            // Lock the active code first, then read the lockout state, so the
+            // lockout check and the attempt counter are decided under the
+            // same row lock (MySQL, MariaDB, PostgreSQL, SQL Server).
             $record = OtpCode::query()
                 ->for($identifier, $purpose)
                 ->whereNull('consumed_at')
                 ->latest('id')
                 ->lockForUpdate()
                 ->first();
+
+            $lockedFor = $this->lockedForSeconds($identifier, $purpose, lock: true);
+
+            if ($lockedFor !== null) {
+                return new VerificationResult(VerificationStatus::Locked, $identifier, $purpose, 0, $lockedFor);
+            }
 
             if ($record === null) {
                 return new VerificationResult(VerificationStatus::NotFound, $identifier, $purpose);
@@ -219,16 +222,28 @@ final class OtpService
 
     private function recordFailedAttempt(OtpCode $record): VerificationResult
     {
-        $attempts = $record->attempts + 1;
+        // Atomic increment, then read back the stored value: the count never
+        // loses a concurrent wrong attempt, even where the database ignores
+        // the row lock (SQLite).
+        $incremented = OtpCode::query()
+            ->whereKey($record->getKey())
+            ->whereNull('consumed_at')
+            ->increment('attempts');
+
+        if ($incremented !== 1) {
+            // Another request consumed or burned the code meanwhile.
+            return new VerificationResult(VerificationStatus::NotFound, $record->identifier, $record->purpose);
+        }
+
+        $attempts = (int) OtpCode::query()->whereKey($record->getKey())->value('attempts');
         $now = Carbon::now();
 
         if ($attempts >= $this->maxAttempts) {
             // Burn the code and lock the identifier for this purpose.
-            $record->forceFill([
-                'attempts' => $attempts,
+            OtpCode::query()->whereKey($record->getKey())->update([
                 'consumed_at' => $now,
                 'locked_until' => $now->copy()->addMinutes($this->lockoutMinutes),
-            ])->save();
+            ]);
 
             return new VerificationResult(
                 VerificationStatus::Locked,
@@ -239,8 +254,6 @@ final class OtpService
             );
         }
 
-        $record->forceFill(['attempts' => $attempts])->save();
-
         return new VerificationResult(
             VerificationStatus::Invalid,
             $record->identifier,
@@ -249,12 +262,20 @@ final class OtpService
         );
     }
 
-    private function lockedForSeconds(string $identifier, string $purpose): ?int
+    private function lockedForSeconds(string $identifier, string $purpose, bool $lock = false): ?int
     {
-        $lockedUntil = OtpCode::query()
+        // Ordered single-row read instead of MAX(): PostgreSQL does not allow
+        // FOR UPDATE together with an aggregate.
+        $query = OtpCode::query()
             ->for($identifier, $purpose)
             ->where('locked_until', '>', Carbon::now())
-            ->max('locked_until');
+            ->orderByDesc('locked_until');
+
+        if ($lock) {
+            $query->lockForUpdate();
+        }
+
+        $lockedUntil = $query->value('locked_until');
 
         if ($lockedUntil === null) {
             return null;
