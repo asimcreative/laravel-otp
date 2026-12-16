@@ -1,0 +1,55 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AsimCreative\Otp;
+
+use Illuminate\Contracts\Config\Repository as Config;
+use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Support\ServiceProvider;
+
+final class OtpServiceProvider extends ServiceProvider
+{
+    public function register(): void
+    {
+        $this->mergeConfigFrom(__DIR__.'/../config/otp.php', 'otp');
+
+        $this->app->singleton(OtpHasher::class, static function (Application $app): OtpHasher {
+            $config = $app->make(Config::class);
+
+            return new OtpHasher((string) ($config->get('otp.hash_key') ?: $config->get('app.key')));
+        });
+
+        $this->app->singleton(OtpService::class, static function (Application $app): OtpService {
+            $config = $app->make(Config::class);
+
+            return new OtpService(
+                $app->make(OtpHasher::class),
+                new CodeGenerator(),
+                (int) $config->get('otp.length', 6),
+                CodeType::from((string) $config->get('otp.type', CodeType::Numeric->value)),
+                (int) $config->get('otp.expiry_minutes', 10),
+                (bool) $config->get('otp.normalize_identifiers', true),
+            );
+        });
+    }
+
+    public function boot(): void
+    {
+        if (! $this->app->runningInConsole()) {
+            return;
+        }
+
+        $this->publishes([
+            __DIR__.'/../config/otp.php' => $this->app->configPath('otp.php'),
+        ], 'otp-config');
+
+        $this->publishesMigrations([
+            __DIR__.'/../database/migrations' => $this->app->databasePath('migrations'),
+        ], 'otp-migrations');
+
+        if ((bool) $this->app->make(Config::class)->get('otp.load_migrations', true)) {
+            $this->loadMigrationsFrom(__DIR__.'/../database/migrations');
+        }
+    }
+}
