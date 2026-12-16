@@ -160,6 +160,27 @@ final class OtpService
     }
 
     /**
+     * Delete records that expired or were consumed more than $olderThanHours
+     * ago. Active lockouts are always kept.
+     */
+    public function prune(int $olderThanHours = 24): int
+    {
+        $now = Carbon::now();
+        $cutoff = $now->copy()->subHours($olderThanHours);
+
+        return OtpCode::query()
+            ->where(function ($query) use ($cutoff): void {
+                $query->where('expires_at', '<', $cutoff)
+                    ->orWhere('consumed_at', '<', $cutoff);
+            })
+            ->where(function ($query) use ($now): void {
+                $query->whereNull('locked_until')
+                    ->orWhere('locked_until', '<=', $now);
+            })
+            ->delete();
+    }
+
+    /**
      * Whether too many wrong codes locked the identifier out for this purpose.
      */
     public function isLocked(string $identifier, string $purpose = self::DEFAULT_PURPOSE): bool

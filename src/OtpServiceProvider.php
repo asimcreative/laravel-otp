@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AsimCreative\Otp;
 
+use AsimCreative\Otp\Console\PruneCommand;
 use Illuminate\Cache\RateLimiter;
 use Illuminate\Contracts\Config\Repository as Config;
 use Illuminate\Contracts\Events\Dispatcher;
@@ -61,6 +62,8 @@ final class OtpServiceProvider extends ServiceProvider
         $this->publishesMigrations([
             __DIR__.'/../database/migrations' => $this->app->databasePath('migrations'),
         ], 'otp-migrations');
+
+        $this->commands([PruneCommand::class]);
 
         if ((bool) $this->app->make(Config::class)->get('otp.load_migrations', true)) {
             $this->loadMigrationsFrom(__DIR__.'/../database/migrations');
