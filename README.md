@@ -1,5 +1,8 @@
 # Laravel OTP
 
+[![CI](https://github.com/asimcreative/laravel-otp/actions/workflows/ci.yml/badge.svg)](https://github.com/asimcreative/laravel-otp/actions/workflows/ci.yml)
+[![Latest Version](https://img.shields.io/packagist/v/asimcreative/laravel-otp.svg)](https://packagist.org/packages/asimcreative/laravel-otp)
+[![Total Downloads](https://img.shields.io/packagist/dt/asimcreative/laravel-otp.svg)](https://packagist.org/packages/asimcreative/laravel-otp)
 [![PHP 8.2+](https://img.shields.io/badge/PHP-8.2%2B-777BB4.svg?style=flat-square&logo=php&logoColor=white)](https://www.php.net)
 [![Laravel](https://img.shields.io/badge/Laravel-12%20%7C%2013-FF2D20.svg?style=flat-square&logo=laravel&logoColor=white)](https://laravel.com)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg?style=flat-square)](LICENSE)
@@ -40,12 +43,9 @@ Otp::verify($user->email, $request->code, 'login'); // true once, then false for
 ## Installation
 
 ```bash
-composer config repositories.laravel-otp vcs https://github.com/asimcreative/laravel-otp
-composer require asimcreative/laravel-otp:^1.0
+composer require asimcreative/laravel-otp
 php artisan migrate
 ```
-
-Not on Packagist yet, so Composer installs it straight from GitHub.
 
 The service provider, the `Otp` facade and the migration are registered
 automatically. Publish what you want to customise:
