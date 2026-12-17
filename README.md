@@ -1,8 +1,12 @@
-# Laravel OTP
+# Laravel OTP: secure one-time passwords with hashed codes and rate limits
+
+Laravel OTP is a free, open-source one-time password package for Laravel 12 and 13 that generates and verifies login and verification codes safely: codes are stored hashed, compared in constant time, used once, scoped to a purpose, and protected by attempt limits, lockouts and request rate limits. It is built by [Muhammad Asim Saleem](https://www.asimsaleem.dev).
 
 [![CI](https://github.com/asimcreative/laravel-otp/actions/workflows/ci.yml/badge.svg)](https://github.com/asimcreative/laravel-otp/actions/workflows/ci.yml) [![Latest Version](https://img.shields.io/packagist/v/asimcreative/laravel-otp.svg)](https://packagist.org/packages/asimcreative/laravel-otp) [![Total Downloads](https://img.shields.io/packagist/dt/asimcreative/laravel-otp.svg)](https://packagist.org/packages/asimcreative/laravel-otp) [![PHP 8.2+](https://img.shields.io/badge/PHP-8.2%2B-777BB4.svg?style=flat-square&logo=php&logoColor=white)](https://www.php.net) [![Laravel](https://img.shields.io/badge/Laravel-12%20%7C%2013-FF2D20.svg?style=flat-square&logo=laravel&logoColor=white)](https://laravel.com) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg?style=flat-square)](LICENSE)
 
-**One-time passcodes for login and verification, without the usual security holes.**
+```bash
+composer require asimcreative/laravel-otp
+```
 
 Most hand-rolled OTP code stores the code in plain text, compares it with `==`, lets it be reused, never limits guesses and happily accepts a password-reset code on the login screen. This package does the boring parts properly:
 
@@ -14,6 +18,8 @@ $user->notify(new OtpNotification($otp));
 
 Otp::verify($user->email, $request->code, 'login'); // true once, then false forever
 ```
+
+## Features
 
 - Numeric or alphanumeric codes, configurable length and expiry, drawn from `random_int()`.
 - Stored **hashed** (HMAC-SHA256 keyed with your app key), never in plain text.
@@ -213,6 +219,32 @@ Schedule::command('otp:prune')->daily();
 - `GeneratedOtp::__debugInfo()` masks the code in `dump()`/`dd()`, and code parameters are marked `#[\SensitiveParameter]` so they are redacted from stack traces.
 - Rotating `OTP_HASH_KEY` (or `APP_KEY` when it is used) invalidates all outstanding codes, which is usually what you want after a key leak.
 - Responses should not reveal whether an identifier exists. Show the same "if the address exists we sent a code" message either way.
+
+## FAQ
+
+### Is Laravel OTP free?
+
+Yes. It is open source under the MIT License and installs from Packagist with `composer require asimcreative/laravel-otp`, followed by `php artisan migrate`.
+
+### Which Laravel and PHP versions are supported?
+
+Laravel 12 and 13 on PHP 8.2 or newer, with `APP_KEY` (or `OTP_HASH_KEY`) set. CI runs the tests on PHP 8.2, 8.3 and 8.4 with Laravel 12, on PHP 8.3 and 8.4 with Laravel 13, and once with the lowest allowed dependency versions.
+
+### Are OTP codes stored in plain text?
+
+No. Codes are stored as an HMAC-SHA256 keyed with your app key (or `OTP_HASH_KEY`), compared with `hash_equals()`, and consumed atomically after one successful verification.
+
+### Can I send the code by SMS or WhatsApp?
+
+The package generates and verifies codes and ships an example mail notification. Copy that notification into your app and add an SMS or WhatsApp channel; the package does not send messages itself.
+
+### Is this for authenticator apps (TOTP)?
+
+No. It creates random codes that you deliver to the user (by e-mail, SMS or another channel) and verify once. It does not implement time-based codes for authenticator apps.
+
+### How many guesses does an attacker get?
+
+With the defaults, 5 wrong attempts per code and at most 3 codes per 10 minutes for one identifier, so roughly 15 guesses per 10 minutes against one million possible 6-digit codes. Tighten `max_attempts` or use longer codes for high-value flows.
 
 ## Testing
 
