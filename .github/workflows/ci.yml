@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   tests:
-    name: PHP ${{ matrix.php }} / Laravel ${{ matrix.laravel }}${{ matrix.lowest && ' (lowest)' || '' }}
+    name: PHP ${{ matrix.php }} / Laravel ${{ matrix.laravel }}${{ matrix.dependencies == 'lowest' && ' (lowest)' || '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -23,6 +23,7 @@ jobs:
       matrix:
         php: ['8.2', '8.3', '8.4']
         laravel: ['12', '13']
+        dependencies: ['highest']
         exclude:
           # Laravel 13 needs PHP 8.3+.
           - php: '8.2'
@@ -37,7 +38,7 @@ jobs:
           - php: '8.2'
             laravel: '12'
             testbench: '^10.0'
-            lowest: true
+            dependencies: 'lowest'
 
     steps:
       - uses: actions/checkout@v7
@@ -56,23 +57,23 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: ${{ steps.composer-cache.outputs.dir }}
-          key: composer-${{ runner.os }}-php${{ matrix.php }}-l${{ matrix.laravel }}-${{ matrix.lowest && 'lowest' || 'highest' }}-${{ hashFiles('composer.json') }}
-          restore-keys: composer-${{ runner.os }}-php${{ matrix.php }}-l${{ matrix.laravel }}-${{ matrix.lowest && 'lowest' || 'highest' }}-
+          key: composer-${{ runner.os }}-php${{ matrix.php }}-l${{ matrix.laravel }}-${{ matrix.dependencies }}-${{ hashFiles('composer.json') }}
+          restore-keys: composer-${{ runner.os }}-php${{ matrix.php }}-l${{ matrix.laravel }}-${{ matrix.dependencies }}-
 
       - name: Install dependencies
-        if: ${{ !matrix.lowest }}
+        if: matrix.dependencies == 'highest'
         run: >
           composer update --prefer-dist --no-interaction --no-progress
           --with="laravel/framework:^${{ matrix.laravel }}.0"
           --with="orchestra/testbench:${{ matrix.testbench }}"
 
       - name: Install the lowest dependencies
-        if: ${{ matrix.lowest }}
-        # This job checks the minimum versions composer.json claims to
+        if: matrix.dependencies == 'lowest'
+        # This job tests the minimum versions composer.json claims to
         # support. Early Laravel 12 releases have published security
-        # advisories, so Composer would refuse to resolve them; allow them
-        # here only, as they are never installed into an application by
-        # this job.
+        # advisories, so Composer refuses to resolve them by default; allow
+        # them in this throwaway CI install only. Applications still get
+        # Composer's normal advisory checks.
         env:
           COMPOSER_NO_AUDIT: 1
         run: |
@@ -82,7 +83,7 @@ jobs:
             --with="orchestra/testbench:${{ matrix.testbench }}"
 
       - name: Show the installed Laravel version
-        run: composer show laravel/framework | grep -E '^versions'
+        run: composer show --no-ansi laravel/framework | grep -E '^versions'
 
       - name: Run the tests
         run: composer test
