@@ -1,18 +1,10 @@
 # Laravel OTP
 
-[![CI](https://github.com/asimcreative/laravel-otp/actions/workflows/ci.yml/badge.svg)](https://github.com/asimcreative/laravel-otp/actions/workflows/ci.yml)
-[![Latest Version](https://img.shields.io/packagist/v/asimcreative/laravel-otp.svg)](https://packagist.org/packages/asimcreative/laravel-otp)
-[![Total Downloads](https://img.shields.io/packagist/dt/asimcreative/laravel-otp.svg)](https://packagist.org/packages/asimcreative/laravel-otp)
-[![PHP 8.2+](https://img.shields.io/badge/PHP-8.2%2B-777BB4.svg?style=flat-square&logo=php&logoColor=white)](https://www.php.net)
-[![Laravel](https://img.shields.io/badge/Laravel-12%20%7C%2013-FF2D20.svg?style=flat-square&logo=laravel&logoColor=white)](https://laravel.com)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg?style=flat-square)](LICENSE)
+[![CI](https://github.com/asimcreative/laravel-otp/actions/workflows/ci.yml/badge.svg)](https://github.com/asimcreative/laravel-otp/actions/workflows/ci.yml) [![Latest Version](https://img.shields.io/packagist/v/asimcreative/laravel-otp.svg)](https://packagist.org/packages/asimcreative/laravel-otp) [![Total Downloads](https://img.shields.io/packagist/dt/asimcreative/laravel-otp.svg)](https://packagist.org/packages/asimcreative/laravel-otp) [![PHP 8.2+](https://img.shields.io/badge/PHP-8.2%2B-777BB4.svg?style=flat-square&logo=php&logoColor=white)](https://www.php.net) [![Laravel](https://img.shields.io/badge/Laravel-12%20%7C%2013-FF2D20.svg?style=flat-square&logo=laravel&logoColor=white)](https://laravel.com) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg?style=flat-square)](LICENSE)
 
 **One-time passcodes for login and verification, without the usual security holes.**
 
-Most hand-rolled OTP code stores the code in plain text, compares it with
-`==`, lets it be reused, never limits guesses and happily accepts a
-password-reset code on the login screen. This package does the boring parts
-properly:
+Most hand-rolled OTP code stores the code in plain text, compares it with `==`, lets it be reused, never limits guesses and happily accepts a password-reset code on the login screen. This package does the boring parts properly:
 
 ```php
 use AsimCreative\Otp\Facades\Otp;
@@ -47,8 +39,7 @@ composer require asimcreative/laravel-otp
 php artisan migrate
 ```
 
-The service provider, the `Otp` facade and the migration are registered
-automatically. Publish what you want to customise:
+The service provider, the `Otp` facade and the migration are registered automatically. Publish what you want to customise:
 
 ```bash
 php artisan vendor:publish --tag=otp-config
@@ -58,21 +49,13 @@ php artisan vendor:publish --tag=otp-translations
 
 ## Storage: database table, not cache
 
-Codes are stored in an `otp_codes` table. The cache was considered and
-rejected as the primary store because:
+Codes are stored in an `otp_codes` table. The cache was considered and rejected as the primary store because:
 
-- attempt counting and single use need an atomic read-modify-write; the
-  table uses a row lock (`SELECT ... FOR UPDATE`, taken before the lockout
-  is read), an atomic `attempts = attempts + 1` and a conditional
-  `UPDATE ... WHERE consumed_at IS NULL`, which most cache drivers cannot do;
-- a `cache:clear` during a deploy would silently invalidate every
-  outstanding code and, worse, reset every lockout;
+- attempt counting and single use need an atomic read-modify-write; the table uses a row lock (`SELECT ... FOR UPDATE`, taken before the lockout is read), an atomic `attempts = attempts + 1` and a conditional `UPDATE ... WHERE consumed_at IS NULL`, which most cache drivers cannot do;
+- a `cache:clear` during a deploy would silently invalidate every outstanding code and, worse, reset every lockout;
 - rows give you an audit trail of attempts and lockouts.
 
-The cache is still used for the generation rate limit (Laravel's
-`RateLimiter`), where losing state only means a user can request a code a bit
-sooner. Keys are SHA-256 hashes, so e-mail addresses and phone numbers never
-appear in cache keys.
+The cache is still used for the generation rate limit (Laravel's `RateLimiter`), where losing state only means a user can request a code a bit sooner. Keys are SHA-256 hashes, so e-mail addresses and phone numbers never appear in cache keys.
 
 | Column | Purpose |
 | --- | --- |
@@ -123,10 +106,7 @@ try {
 Notification::route('mail', $request->email)->notify(new OtpNotification($otp));
 ```
 
-`generate()` returns a `GeneratedOtp` with `code`, `identifier`, `purpose`,
-`expiresAt` and `expiresInMinutes()`. This is the only place the plain code
-exists. Generating a new code deletes the previous one for the same
-identifier and purpose.
+`generate()` returns a `GeneratedOtp` with `code`, `identifier`, `purpose`, `expiresAt` and `expiresInMinutes()`. This is the only place the plain code exists. Generating a new code deletes the previous one for the same identifier and purpose.
 
 Override the defaults per call:
 
@@ -156,8 +136,7 @@ $result->attemptsRemaining;     // e.g. 2 after a wrong code
 $result->retryAfterSeconds;     // set when locked
 ```
 
-Input is normalised before comparing: spaces and dashes are removed and the
-input is upper-cased, so `482 913` and `abcd-23ef` work.
+Input is normalised before comparing: spaces and dashes are removed and the input is upper-cased, so `482 913` and `abcd-23ef` work.
 
 ### Validation rule
 
@@ -170,9 +149,7 @@ $request->validate([
 ]);
 ```
 
-The rule **consumes** a correct code, so do not call `verify()` again
-afterwards. Messages live in `otp::validation.invalid|expired|locked` and can
-be published and translated.
+The rule **consumes** a correct code, so do not call `verify()` again afterwards. Messages live in `otp::validation.invalid|expired|locked` and can be published and translated.
 
 ### Events
 
@@ -182,9 +159,7 @@ be published and translated.
 | `Events\OtpVerified` | `identifier`, `purpose` |
 | `Events\OtpFailed` | `identifier`, `purpose`, `reason` (`VerificationStatus`), `attemptsRemaining`, `causedLockout()` |
 
-The plain code is deliberately **not** in `OtpGenerated`: queued listeners
-are serialized into your jobs table and failed jobs table. Send the code from
-the value returned by `generate()`.
+The plain code is deliberately **not** in `OtpGenerated`: queued listeners are serialized into your jobs table and failed jobs table. Send the code from the value returned by `generate()`.
 
 ```php
 Event::listen(OtpFailed::class, function (OtpFailed $event) {
@@ -196,10 +171,7 @@ Event::listen(OtpFailed::class, function (OtpFailed $event) {
 
 ### Mail notification
 
-`Notifications\OtpNotification` is a ready-to-use example: subject, the code
-in bold, the expiry and a "never share this code" line. It is not queued on
-purpose (see Security notes). Copy it into your app to add SMS or WhatsApp
-channels.
+`Notifications\OtpNotification` is a ready-to-use example: subject, the code in bold, the expiry and a "never share this code" line. It is not queued on purpose (see Security notes). Copy it into your app to add SMS or WhatsApp channels.
 
 ### Other helpers
 
@@ -232,33 +204,15 @@ Schedule::command('otp:prune')->daily();
 
 ## Security notes
 
-- **Why HMAC and not `hash('sha256')`**: a 6 digit code has one million
-  values, so an unkeyed hash from a leaked database is reversed instantly.
-  The HMAC key lives in your environment, not the database. The identifier
-  and purpose are part of the signed message, so a hash copied to another row
-  or purpose does not verify.
-- **Why not bcrypt**: the key already stops offline guessing, codes live for
-  minutes and online guessing is capped by `max_attempts`. HMAC keeps
-  verification fast and constant-time.
-- With the defaults an attacker gets 5 guesses per code and at most 3 codes
-  per 10 minutes: roughly 15 guesses per 10 minutes against one million
-  possibilities. Tighten `max_attempts` or lengthen codes for high-value flows.
-- Lockouts are per identifier and purpose. A lockout can be triggered by
-  someone who only knows the victim's e-mail address; keep `lockout_minutes`
-  modest and consider additional per-IP throttling on your routes
-  (`throttle` middleware).
-- SQLite ignores `FOR UPDATE`. The attempt counter is still incremented
-  atomically there, but for concurrent production traffic use MySQL,
-  MariaDB or PostgreSQL. The test suite runs on SQLite.
-- Do not queue the notification unless your queue storage is encrypted or
-  short-lived: queued jobs store the code in plain text. Never log the code.
-- `GeneratedOtp::__debugInfo()` masks the code in `dump()`/`dd()`, and code
-  parameters are marked `#[\SensitiveParameter]` so they are redacted from
-  stack traces.
-- Rotating `OTP_HASH_KEY` (or `APP_KEY` when it is used) invalidates all
-  outstanding codes, which is usually what you want after a key leak.
-- Responses should not reveal whether an identifier exists. Show the same
-  "if the address exists we sent a code" message either way.
+- **Why HMAC and not `hash('sha256')`**: a 6 digit code has one million values, so an unkeyed hash from a leaked database is reversed instantly. The HMAC key lives in your environment, not the database. The identifier and purpose are part of the signed message, so a hash copied to another row or purpose does not verify.
+- **Why not bcrypt**: the key already stops offline guessing, codes live for minutes and online guessing is capped by `max_attempts`. HMAC keeps verification fast and constant-time.
+- With the defaults an attacker gets 5 guesses per code and at most 3 codes per 10 minutes: roughly 15 guesses per 10 minutes against one million possibilities. Tighten `max_attempts` or lengthen codes for high-value flows.
+- Lockouts are per identifier and purpose. A lockout can be triggered by someone who only knows the victim's e-mail address; keep `lockout_minutes` modest and consider additional per-IP throttling on your routes (`throttle` middleware).
+- SQLite ignores `FOR UPDATE`. The attempt counter is still incremented atomically there, but for concurrent production traffic use MySQL, MariaDB or PostgreSQL. The test suite runs on SQLite.
+- Do not queue the notification unless your queue storage is encrypted or short-lived: queued jobs store the code in plain text. Never log the code.
+- `GeneratedOtp::__debugInfo()` masks the code in `dump()`/`dd()`, and code parameters are marked `#[\SensitiveParameter]` so they are redacted from stack traces.
+- Rotating `OTP_HASH_KEY` (or `APP_KEY` when it is used) invalidates all outstanding codes, which is usually what you want after a key leak.
+- Responses should not reveal whether an identifier exists. Show the same "if the address exists we sent a code" message either way.
 
 ## Testing
 
@@ -267,10 +221,7 @@ composer install
 composer test
 ```
 
-Tests cover generation, hashing, expiry with `Carbon::setTestNow()`, wrong
-attempts and lockout, reuse, purpose mismatch, rate limiting, events, the
-validation rule, the notification and pruning. The suite runs against
-Laravel 13 by default; to test the lowest supported versions (Laravel 12):
+Tests cover generation, hashing, expiry with `Carbon::setTestNow()`, wrong attempts and lockout, reuse, purpose mismatch, rate limiting, events, the validation rule, the notification and pruning. The suite runs against Laravel 13 by default; to test the lowest supported versions (Laravel 12):
 
 ```bash
 composer update --prefer-lowest

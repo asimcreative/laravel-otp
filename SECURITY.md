@@ -16,6 +16,4 @@ E-mail **info@asimsaleem.dev** with:
 - steps or code to reproduce it,
 - the package version, Laravel version and database driver you used.
 
-You will get a reply as soon as possible. Once a fix is released, the
-advisory and the CHANGELOG entry will credit you unless you ask not to be
-named.
+You will get a reply as soon as possible. Once a fix is released, the advisory and the CHANGELOG entry will credit you unless you ask not to be named.
