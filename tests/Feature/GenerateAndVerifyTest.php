@@ -34,6 +34,20 @@ final class GenerateAndVerifyTest extends TestCase
         $this->assertSame(3, $otp->expiresInMinutes());
     }
 
+    public function test_expiry_override_below_one_minute_is_rejected(): void
+    {
+        foreach ([0, -5] as $minutes) {
+            try {
+                $this->otp()->generate('user@example.com', 'login', expiryMinutes: $minutes);
+                $this->fail("An expiry of {$minutes} minutes must be refused.");
+            } catch (\InvalidArgumentException $e) {
+                $this->assertSame('OTP expiry must be at least one minute.', $e->getMessage());
+            }
+        }
+
+        $this->assertSame(0, OtpCode::query()->count(), 'No already-expired code may be stored.');
+    }
+
     public function test_code_is_stored_hashed_never_in_plain_text(): void
     {
         $otp = $this->otp()->generate('user@example.com', 'login');

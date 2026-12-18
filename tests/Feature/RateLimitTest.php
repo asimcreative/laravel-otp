@@ -34,6 +34,24 @@ final class RateLimitTest extends TestCase
         }
     }
 
+    public function test_invalid_calls_do_not_use_up_the_rate_limit(): void
+    {
+        foreach ([['length' => 2], ['length' => 99], ['expiryMinutes' => 0]] as $arguments) {
+            try {
+                $this->otp()->generate('user@example.com', 'login', ...$arguments);
+                $this->fail('The invalid call must be refused.');
+            } catch (\InvalidArgumentException) {
+            }
+        }
+
+        $this->otp()->generate('user@example.com', 'login');
+        $this->otp()->generate('user@example.com', 'login');
+
+        $this->expectException(OtpThrottledException::class);
+
+        $this->otp()->generate('user@example.com', 'login');
+    }
+
     public function test_other_identifiers_and_purposes_are_not_affected(): void
     {
         $this->otp()->generate('user@example.com', 'login');

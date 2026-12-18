@@ -60,6 +60,16 @@ final class OtpService
         $identifier = $this->normalizeIdentifier($identifier);
         $purpose = $this->normalizePurpose($purpose);
 
+        $expiryMinutes ??= $this->expiryMinutes;
+
+        if ($expiryMinutes < 1) {
+            throw new InvalidArgumentException('OTP expiry must be at least one minute.');
+        }
+
+        // Generate before the rate limit hit, so a call with an invalid
+        // length fails without using up one of the allowed codes.
+        $code = $this->generator->generate($length ?? $this->length, $type ?? $this->type);
+
         $lockedFor = $this->lockedForSeconds($identifier, $purpose);
 
         if ($lockedFor !== null) {
@@ -68,8 +78,7 @@ final class OtpService
 
         $this->throttle($identifier, $purpose);
 
-        $code = $this->generator->generate($length ?? $this->length, $type ?? $this->type);
-        $expiresAt = CarbonImmutable::now()->addMinutes($expiryMinutes ?? $this->expiryMinutes);
+        $expiresAt = CarbonImmutable::now()->addMinutes($expiryMinutes);
 
         OtpCode::query()->getConnection()->transaction(function () use ($identifier, $purpose, $code, $expiresAt): void {
             OtpCode::query()->for($identifier, $purpose)->delete();
