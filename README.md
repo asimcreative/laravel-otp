@@ -142,7 +142,7 @@ $result->attemptsRemaining;     // e.g. 2 after a wrong code
 $result->retryAfterSeconds;     // set when locked
 ```
 
-Input is normalised before comparing: spaces and dashes are removed and the input is upper-cased, so `482 913` and `abcd-23ef` work.
+Input is normalised before comparing: spaces, dashes and invisible characters are removed, Arabic and Urdu digits become `0-9` and the input is upper-cased, so `482 913`, `abcd-23ef` and `۴۸۲۹۱۳` work.
 
 ### Validation rule
 

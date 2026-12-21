@@ -4,8 +4,13 @@ All notable changes to this package are documented in this file. The format foll
 
 ## Unreleased
 
+### Added
+
+- Codes typed with Arabic (`٤٨٢٩١٣`) or Urdu (`۴۸۲۹۱۳`) digits are accepted.
+
 ### Fixed
 
+- A correct code pasted with a no-break space, a zero-width space, a line break in the middle or an en dash was rejected and counted as a wrong attempt. These characters are now removed like ordinary spaces and dashes.
 - `ValidOtp` no longer throws a `TypeError` (a 500 response) when the identifier it is given from the request is an array, as in `email[]=user@example.com`. The code is reported as invalid instead.
 - `generate()` now rejects a per-call `expiryMinutes` below one minute instead of storing a code that is already expired, and an invalid length or expiry no longer uses up one of the codes allowed by the rate limit.
 
