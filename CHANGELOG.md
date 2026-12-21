@@ -6,6 +6,7 @@ All notable changes to this package are documented in this file. The format foll
 
 ### Fixed
 
+- `ValidOtp` no longer throws a `TypeError` (a 500 response) when the identifier it is given from the request is an array, as in `email[]=user@example.com`. The code is reported as invalid instead.
 - `generate()` now rejects a per-call `expiryMinutes` below one minute instead of storing a code that is already expired, and an invalid length or expiry no longer uses up one of the codes allowed by the rate limit.
 
 ## 1.0.1 - 2026-12-16

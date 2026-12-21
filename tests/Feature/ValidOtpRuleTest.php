@@ -72,6 +72,25 @@ final class ValidOtpRuleTest extends TestCase
         $this->assertTrue($this->validate('user@example.com', ['123456'])->fails());
     }
 
+    public function test_identifier_from_unchecked_input_never_throws(): void
+    {
+        $this->otp()->generate('user@example.com', 'login');
+
+        // ?email[]=user@example.com makes $request->input('email') an array.
+        $rule = new ValidOtp(['user@example.com'], 'login');
+        $validator = $this->validate(null, '123456', rule: $rule);
+
+        $this->assertSame('The code is invalid.', $validator->errors()->first('code'));
+        $this->assertNull($rule->result(), 'Storage must not be touched.');
+    }
+
+    public function test_numeric_identifier_from_json_input_is_accepted(): void
+    {
+        $otp = $this->otp()->generate('923000000000', 'login');
+
+        $this->assertTrue($this->validate(null, $otp->code, rule: new ValidOtp(923000000000, 'login'))->passes());
+    }
+
     public function test_messages_can_be_translated(): void
     {
         $this->app['translator']->addLines(['validation.invalid' => 'Code galat hai.'], 'ur', 'otp');
