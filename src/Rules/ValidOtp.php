@@ -25,10 +25,17 @@ final class ValidOtp implements ValidationRule
 {
     private ?VerificationResult $result = null;
 
+    private readonly ?string $identifier;
+
+    /**
+     * @param  mixed  $identifier  Usually raw request input, so anything that is not a string or integer
+     *                             (such as the array from "email[]=x") just makes the code invalid.
+     */
     public function __construct(
-        private readonly ?string $identifier,
+        mixed $identifier,
         private readonly string $purpose = OtpService::DEFAULT_PURPOSE,
     ) {
+        $this->identifier = is_string($identifier) || is_int($identifier) ? (string) $identifier : null;
     }
 
     public function validate(string $attribute, mixed $value, Closure $fail): void
