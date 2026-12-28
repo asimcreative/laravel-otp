@@ -33,6 +33,7 @@ final class OtpService
         private readonly int $maxCodesPerWindow = 3,
         private readonly int $windowMinutes = 10,
         private readonly ?Dispatcher $events = null,
+        private readonly int $maxCodesPerDay = 10,
     ) {
         if ($expiryMinutes < 1) {
             throw new InvalidArgumentException('OTP expiry must be at least one minute.');
@@ -205,22 +206,36 @@ final class OtpService
      */
     public function clearRateLimit(string $identifier, string $purpose = self::DEFAULT_PURPOSE): void
     {
-        $this->limiter?->clear($this->rateLimitKey($this->normalizeIdentifier($identifier), $this->normalizePurpose($purpose)));
+        $key = $this->rateLimitKey($this->normalizeIdentifier($identifier), $this->normalizePurpose($purpose));
+
+        $this->limiter?->clear($key);
+        $this->limiter?->clear($key.':day');
     }
 
     private function throttle(string $identifier, string $purpose): void
     {
-        if ($this->limiter === null || $this->maxCodesPerWindow < 1) {
+        if ($this->limiter === null) {
             return;
         }
 
         $key = $this->rateLimitKey($identifier, $purpose);
 
-        if ($this->limiter->tooManyAttempts($key, $this->maxCodesPerWindow)) {
-            throw new OtpThrottledException($identifier, $purpose, max(1, $this->limiter->availableIn($key)));
+        // [cache key, allowed codes, window in seconds]. The daily cap stops a
+        // patient attacker from adding up guesses window after window.
+        $limits = array_filter([
+            [$key, $this->maxCodesPerWindow, $this->windowMinutes * 60],
+            [$key.':day', $this->maxCodesPerDay, 86400],
+        ], static fn (array $limit): bool => $limit[1] >= 1);
+
+        foreach ($limits as [$limitKey, $max]) {
+            if ($this->limiter->tooManyAttempts($limitKey, $max)) {
+                throw new OtpThrottledException($identifier, $purpose, max(1, $this->limiter->availableIn($limitKey)));
+            }
         }
 
-        $this->limiter->hit($key, $this->windowMinutes * 60);
+        foreach ($limits as [$limitKey, , $seconds]) {
+            $this->limiter->hit($limitKey, $seconds);
+        }
     }
 
     private function rateLimitKey(string $identifier, string $purpose): string

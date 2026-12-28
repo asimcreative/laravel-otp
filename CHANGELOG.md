@@ -2,6 +2,17 @@
 
 All notable changes to this package are documented in this file. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+
+- Daily cap on generated codes: `rate_limit.max_codes_per_day` (`OTP_RATE_LIMIT_DAILY_MAX`, default `10`) limits how many codes one identifier can request for a purpose in any 24 hours, on top of the 10-minute window. Without it the windows added up: with the other defaults a patient attacker could make more than 1,700 guesses a day against one identifier; now it is about 40. `0` turns the cap off, and `clearRateLimit()` clears it too. Raised by a reader on dev.to.
+
+### Changed
+
+- An identifier that already requested 10 codes for a purpose in the last 24 hours now gets `OtpThrottledException`. Set `OTP_RATE_LIMIT_DAILY_MAX=0` to keep the old behaviour.
+- README: the security notes and FAQ give the real number of guesses (4 per code stay under the lockout), and say that the limits count per identifier, so routes also need per-IP throttling.
+
 ## 1.1.0 - 2026-12-21
 
 ### Added

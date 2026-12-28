@@ -60,14 +60,17 @@ return [
     | Generation rate limit
     |--------------------------------------------------------------------------
     |
-    | How many codes one identifier may request per purpose in the window.
-    | Uses Laravel's RateLimiter on the given cache store (null = default).
+    | How many codes one identifier may request per purpose in the window,
+    | and in any 24 hours. The daily cap stops guesses adding up window after
+    | window. Set a limit to 0 to turn it off. Uses Laravel's RateLimiter on
+    | the given cache store (null = default).
     |
     */
 
     'rate_limit' => [
         'max_codes' => (int) env('OTP_RATE_LIMIT_MAX', 3),
         'per_minutes' => (int) env('OTP_RATE_LIMIT_MINUTES', 10),
+        'max_codes_per_day' => (int) env('OTP_RATE_LIMIT_DAILY_MAX', 10),
         'cache_store' => env('OTP_RATE_LIMIT_STORE'),
     ],
 

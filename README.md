@@ -27,7 +27,7 @@ Otp::verify($user->email, $request->code, 'login'); // true once, then false for
 - Single use: a verified code is consumed atomically.
 - Purpose scoping: a `login` code never works for `phone-verify`.
 - Max wrong attempts per code, then a lockout for the identifier and purpose.
-- Rate limit on how many codes an identifier can request.
+- Rate limit on how many codes an identifier can request, per window and per day.
 - `OtpGenerated`, `OtpVerified` and `OtpFailed` events.
 - `ValidOtp` validation rule with translatable messages.
 - Example mail notification and an `otp:prune` command.
@@ -86,6 +86,7 @@ The cache is still used for the generation rate limit (Laravel's `RateLimiter`),
 | `lockout_minutes` | `OTP_LOCKOUT_MINUTES` | `15` | |
 | `rate_limit.max_codes` | `OTP_RATE_LIMIT_MAX` | `3` | codes per identifier and purpose... |
 | `rate_limit.per_minutes` | `OTP_RATE_LIMIT_MINUTES` | `10` | ...in this window |
+| `rate_limit.max_codes_per_day` | `OTP_RATE_LIMIT_DAILY_MAX` | `10` | codes per identifier and purpose in any 24 hours; `0` turns it off |
 | `rate_limit.cache_store` | `OTP_RATE_LIMIT_STORE` | default | |
 | `hash_key` | `OTP_HASH_KEY` | `APP_KEY` | rotating it invalidates outstanding codes |
 | `connection` / `table` | `OTP_DB_CONNECTION` | default / `otp_codes` | |
@@ -212,8 +213,9 @@ Schedule::command('otp:prune')->daily();
 
 - **Why HMAC and not `hash('sha256')`**: a 6 digit code has one million values, so an unkeyed hash from a leaked database is reversed instantly. The HMAC key lives in your environment, not the database. The identifier and purpose are part of the signed message, so a hash copied to another row or purpose does not verify.
 - **Why not bcrypt**: the key already stops offline guessing, codes live for minutes and online guessing is capped by `max_attempts`. HMAC keeps verification fast and constant-time.
-- With the defaults an attacker gets 5 guesses per code and at most 3 codes per 10 minutes: roughly 15 guesses per 10 minutes against one million possibilities. Tighten `max_attempts` or lengthen codes for high-value flows.
-- Lockouts are per identifier and purpose. A lockout can be triggered by someone who only knows the victim's e-mail address; keep `lockout_minutes` modest and consider additional per-IP throttling on your routes (`throttle` middleware).
+- With the defaults an attacker who stays under the lockout gets 4 wrong guesses per code, 3 codes per 10 minutes and 10 codes per 24 hours: about 40 guesses a day against one million possible 6-digit codes. Without the daily cap the 10-minute windows would add up to more than 1,700 guesses a day. Tighten `max_attempts` or the daily cap, or lengthen codes, for high-value flows.
+- Lockouts are per identifier and purpose. A lockout can be triggered by someone who only knows the victim's e-mail address; keep `lockout_minutes` modest and consider additional per-IP throttling on your routes (`throttle` middleware). Keep another way to sign in available so a locked-out user is not stuck.
+- All limits in this package count per identifier. An attacker who tries one guess against each of many accounts never reaches them, so also throttle the verify route per IP and watch the overall failure rate.
 - SQLite ignores `FOR UPDATE`. The attempt counter is still incremented atomically there, but for concurrent production traffic use MySQL, MariaDB or PostgreSQL. The test suite runs on SQLite.
 - Do not queue the notification unless your queue storage is encrypted or short-lived: queued jobs store the code in plain text. Never log the code.
 - `GeneratedOtp::__debugInfo()` masks the code in `dump()`/`dd()`, and code parameters are marked `#[\SensitiveParameter]` so they are redacted from stack traces.
@@ -244,7 +246,7 @@ No. It creates random codes that you deliver to the user (by e-mail, SMS or anot
 
 ### How many guesses does an attacker get?
 
-With the defaults, 5 wrong attempts per code and at most 3 codes per 10 minutes for one identifier, so roughly 15 guesses per 10 minutes against one million possible 6-digit codes. Tighten `max_attempts` or use longer codes for high-value flows.
+With the defaults, 4 wrong guesses per code before the 5th locks the identifier, at most 3 codes per 10 minutes and at most 10 codes per 24 hours for one identifier and purpose: about 40 guesses a day against one million possible 6-digit codes. Tighten `max_attempts` or `rate_limit.max_codes_per_day`, or use longer codes, for high-value flows. These limits count per identifier, so also throttle your routes per IP.
 
 ## Testing
 
