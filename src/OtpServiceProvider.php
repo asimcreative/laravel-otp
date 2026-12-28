@@ -39,6 +39,7 @@ final class OtpServiceProvider extends ServiceProvider
                 (int) $config->get('otp.rate_limit.max_codes', 3),
                 (int) $config->get('otp.rate_limit.per_minutes', 10),
                 $app->make(Dispatcher::class),
+                (int) $config->get('otp.rate_limit.max_codes_per_day', 10),
             );
         });
     }

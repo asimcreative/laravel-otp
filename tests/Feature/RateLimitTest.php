@@ -109,4 +109,61 @@ final class RateLimitTest extends TestCase
             $this->assertStringNotContainsString('user@example.com', $key);
         }
     }
+
+    public function test_daily_cap_stops_codes_across_windows(): void
+    {
+        config()->set('otp.rate_limit.max_codes_per_day', 3);
+        $this->app->forgetInstance(\AsimCreative\Otp\OtpService::class);
+
+        Carbon::setTestNow('2026-12-16 10:00:00');
+        $this->otp()->generate('user@example.com', 'login');
+        $this->otp()->generate('user@example.com', 'login');
+
+        Carbon::setTestNow('2026-12-16 10:11:00');
+        $this->otp()->generate('user@example.com', 'login');
+
+        Carbon::setTestNow('2026-12-16 10:22:00');
+
+        try {
+            $this->otp()->generate('user@example.com', 'login');
+            $this->fail('The fourth code within 24 hours must be refused.');
+        } catch (OtpThrottledException $e) {
+            $this->assertSame(86400 - 22 * 60, $e->retryAfterSeconds);
+        }
+
+        $this->otp()->generate('other@example.com', 'login');
+
+        Carbon::setTestNow('2026-12-17 10:00:01');
+        $this->otp()->generate('user@example.com', 'login');
+    }
+
+    public function test_daily_cap_of_zero_turns_it_off(): void
+    {
+        config()->set('otp.rate_limit.max_codes_per_day', 0);
+        $this->app->forgetInstance(\AsimCreative\Otp\OtpService::class);
+
+        for ($i = 0; $i < 12; $i++) {
+            Carbon::setTestNow(Carbon::parse('2026-12-16 00:00:00')->addMinutes(11 * $i));
+            $this->otp()->generate('user@example.com', 'login');
+            $this->otp()->generate('user@example.com', 'login');
+        }
+
+        $this->addToAssertionCount(1);
+    }
+
+    public function test_clear_rate_limit_also_clears_the_daily_cap(): void
+    {
+        config()->set('otp.rate_limit.max_codes_per_day', 2);
+        $this->app->forgetInstance(\AsimCreative\Otp\OtpService::class);
+
+        Carbon::setTestNow('2026-12-16 10:00:00');
+        $this->otp()->generate('user@example.com', 'login');
+        Carbon::setTestNow('2026-12-16 10:11:00');
+        $this->otp()->generate('user@example.com', 'login');
+
+        $this->otp()->clearRateLimit('user@example.com', 'login');
+
+        $this->otp()->generate('user@example.com', 'login');
+        $this->addToAssertionCount(1);
+    }
 }
